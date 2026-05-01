@@ -1,0 +1,121 @@
+version: '3.8'
+
+services:
+  # Frontend - React Application
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: intellidb-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - intellidb-network
+
+  # Backend - FastAPI Application
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: intellidb-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/intellidb
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/1
+      - CELERY_RESULT_BACKEND=redis://redis:6379/2
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - OLLAMA_MODEL=llama3.2
+      - OLLAMA_EMBEDDING_MODEL=nomic-embed-text
+      - DEBUG=false
+    depends_on:
+      - postgres
+      - redis
+      - ollama
+    volumes:
+      - uploads:/tmp/uploads
+    networks:
+      - intellidb-network
+
+  # Celery Worker
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: intellidb-worker
+    command: celery -A app.workers.celery_app worker --loglevel=info --concurrency=2
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/intellidb
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/1
+      - CELERY_RESULT_BACKEND=redis://redis:6379/2
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - OLLAMA_MODEL=llama3.2
+      - OLLAMA_EMBEDDING_MODEL=nomic-embed-text
+    depends_on:
+      - postgres
+      - redis
+      - ollama
+    volumes:
+      - uploads:/tmp/uploads
+    networks:
+      - intellidb-network
+
+  # PostgreSQL with pgvector
+  postgres:
+    image: ankane/pgvector:latest
+    container_name: intellidb-postgres
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=intellidb
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - intellidb-network
+
+  # Redis
+  redis:
+    image: redis:7-alpine
+    container_name: intellidb-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - intellidb-network
+
+  # Ollama - Local LLM Server
+  ollama:
+    image: ollama/ollama:latest
+    container_name: intellidb-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    networks:
+      - intellidb-network
+    # Pull models on first run
+    entrypoint: >
+      sh -c "
+        ollama serve &
+        sleep 10
+        ollama pull llama3.2 || true
+        ollama pull nomic-embed-text || true
+        wait
+      "
+
+volumes:
+  postgres-data:
+  redis-data:
+  ollama-data:
+  uploads:
+
+networks:
+  intellidb-network:
+    driver: bridge
