@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { Chat, Document, Message } from '../types';
+import { Chat, Document, Message, Citation } from '../types';
 
 interface AppState {
   // UI State
@@ -38,6 +38,7 @@ interface AppState {
   setCurrentMessages: (messages: Message[]) => void;
   addMessage: (message: Message) => void;
   updateLastMessage: (content: string) => void;
+  updateLastMessageCitations: (citations: Citation[]) => void;
 
   setSelectedDocuments: (documentIds: string[]) => void;
   toggleDocumentSelection: (documentId: string) => void;
@@ -109,11 +110,33 @@ export const useStore = create<AppState>()(
         })),
       updateLastMessage: (content) =>
         set((state) => {
-          const messages = [...state.currentMessages];
-          const lastMessage = messages[messages.length - 1];
+          const messages = state.currentMessages;
+          if (messages.length === 0) return state;
+          const lastIndex = messages.length - 1;
+          const lastMessage = messages[lastIndex];
           if (lastMessage && lastMessage.role === 'assistant') {
-            lastMessage.content += content;
-            return { currentMessages: messages };
+            const updatedMessages = messages.map((msg, idx) =>
+              idx === lastIndex
+                ? { ...msg, content: msg.content + content }
+                : msg
+            );
+            return { currentMessages: updatedMessages };
+          }
+          return state;
+        }),
+      updateLastMessageCitations: (citations) =>
+        set((state) => {
+          const messages = state.currentMessages;
+          if (messages.length === 0) return state;
+          const lastIndex = messages.length - 1;
+          const lastMessage = messages[lastIndex];
+          if (lastMessage && lastMessage.role === 'assistant') {
+            const updatedMessages = messages.map((msg, idx) =>
+              idx === lastIndex
+                ? { ...msg, citations: citations }
+                : msg
+            );
+            return { currentMessages: updatedMessages };
           }
           return state;
         }),

@@ -4,10 +4,8 @@ import {
   Typography,
   TextField,
   IconButton,
-  Button,
   Chip,
   Divider,
-  Alert,
   CircularProgress,
   Avatar,
 } from '@mui/material';
@@ -32,14 +30,13 @@ function ChatArea() {
     setCurrentMessages,
     addMessage,
     updateLastMessage,
+    updateLastMessageCitations,
     setIsSendingMessage,
     toggleDocumentSelection,
   } = useStore();
 
   const [input, setInput] = useState('');
   const [ws, setWs] = useState<WebSocketService | null>(null);
-  const [streamingMessage, setStreamingMessage] = useState('');
-  const [citations, setCitations] = useState<Citation[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Initialize WebSocket
@@ -53,22 +50,23 @@ function ChatArea() {
 
       // Handle incoming messages
       wsService.onMessage('chunk', (data) => {
-        setStreamingMessage((prev) => prev + (data.content || ''));
+        if (data.content) {
+          updateLastMessage(data.content);
+        }
       });
 
-      wsService.onMessage('complete', (data) => {
-        setStreamingMessage('');
+      wsService.onMessage('complete', () => {
         setIsSendingMessage(false);
       });
 
-      wsService.onMessage('error', (data) => {
-        console.error('WebSocket error:', data.error);
+      wsService.onMessage('error', (errorData) => {
+        console.error('WebSocket error:', errorData.error);
         setIsSendingMessage(false);
       });
 
-      wsService.onMessage('document_update', (data) => {
+      wsService.onMessage('document_update', (updateData) => {
         // Update document status
-        console.log('Document update:', data);
+        console.log('Document update:', updateData);
       });
     });
 
@@ -106,8 +104,6 @@ function ChatArea() {
     const query = input.trim();
     setInput('');
     setIsSendingMessage(true);
-    setStreamingMessage('');
-    setCitations([]);
 
     // Add user message immediately
     const userMessage: Message = {
@@ -141,7 +137,6 @@ function ChatArea() {
     } else {
       // Fallback to HTTP streaming
       try {
-        let fullResponse = '';
         let receivedCitations: Citation[] = [];
 
         await apiService.queryStream(
@@ -153,7 +148,6 @@ function ChatArea() {
           (chunk) => {
             if (chunk.type === 'text' && chunk.content) {
               fullResponse += chunk.content;
-              setStreamingMessage(fullResponse);
               // Update the last message
               updateLastMessage(chunk.content);
             } else if (chunk.type === 'citation' && chunk.citation) {
@@ -161,8 +155,7 @@ function ChatArea() {
             }
           },
           () => {
-            setStreamingMessage('');
-            setCitations(receivedCitations);
+            updateLastMessageCitations(receivedCitations);
             setIsSendingMessage(false);
           },
           (error) => {
@@ -305,7 +298,7 @@ function ChatArea() {
                 }}
               >
                 <Typography variant="body1" sx={{ whiteSpace: 'pre-wrap' }}>
-                  {message.content || (index === currentMessages.length - 1 && isSendingMessage ? streamingMessage : '')}
+                  {message.content}
                 </Typography>
 
                 {/* Citations */}
@@ -345,7 +338,7 @@ function ChatArea() {
         )}
 
         {/* Streaming indicator */}
-        {isSendingMessage && streamingMessage === '' && (
+        {isSendingMessage && (
           <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
             <Avatar sx={{ bgcolor: 'primary.main' }}>
               <SmartToyIcon />

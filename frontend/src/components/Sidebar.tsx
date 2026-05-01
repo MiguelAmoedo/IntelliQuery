@@ -21,7 +21,7 @@ import ChatIcon from '@mui/icons-material/Chat';
 import DescriptionIcon from '@mui/icons-material/Description';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import { useStore } from '../store/useStore';
-import { useState, useRef } from 'react';
+import { useRef } from 'react';
 import { apiService } from '../services/api';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -38,8 +38,6 @@ function Sidebar() {
     setChats,
     addChat,
     addDocument,
-    updateDocument,
-    removeDocument,
     isLoadingChats,
     isLoadingDocuments,
     isUploading,

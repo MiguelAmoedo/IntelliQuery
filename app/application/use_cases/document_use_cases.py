@@ -1,5 +1,5 @@
 from typing import List, Optional
-from uuid import UUID
+from uuid import UUID, uuid4
 import os
 
 from app.domain.entities.document import (
@@ -45,7 +45,7 @@ class UploadDocumentUseCase:
         os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
 
         # Gera caminho do arquivo
-        file_id = str(UUID())
+        file_id = str(uuid4())
         file_path = os.path.join(settings.UPLOAD_DIR, f"{file_id}_{filename}")
 
         # Salva arquivo
